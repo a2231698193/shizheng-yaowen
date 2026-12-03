@@ -6,12 +6,15 @@
 <title>时政要闻速递</title>
 <style>
   * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
   body {
-    font-family: "仿宋_GB2312", "SimSun", serif;
+    font-family: "仿宋_GB2312", "FangSong_GB2312", "仿宋", "FangSong", "STFangsong", "华文仿宋", "Songti SC", "STSongti-SC-Regular", "宋体", "SimSun", serif;
     max-width: 860px;
     margin: 20px auto;
     padding: 16px;
     background: #f7f7f7;
+    color: #111;
   }
   .panel {
     background: #fff;
@@ -22,97 +25,122 @@
   }
   h1 {
     text-align: center;
-    font-family: "方正小标宋简体", "SimHei", sans-serif;
+    font-family: "方正小标宋简体", "FZXiaoBiaoSong-B05S", "STSong", "SimHei", sans-serif;
     font-size: 28px;
+    font-weight: normal;
+    margin: 0 0 6px;
   }
   .red { color: #c80000; }
-  .date-line {
-    text-align: center;
-    font-size: 16px;
-    margin: 6px 0 20px;
-  }
-  .section-title {
-    text-align: center;
-    font-family: "黑体", "SimHei", sans-serif;
-    font-size: 20px;
-    margin: 24px 0 12px;
-  }
+  .date-line { text-align: center; font-size: 16px; margin: 6px 0 18px; }
+
   textarea {
     width: 100%;
     min-height: 320px;
     padding: 12px;
     font-size: 16px;
-    font-family: "仿宋_GB2312", serif;
+    font-family: inherit;
     line-height: 1.6;
+    color: #111;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    resize: vertical;
   }
-  .btn-group {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-top: 12px;
-  }
+  textarea:focus { outline: 2px solid rgba(37,99,235,.2); border-color: #2563eb; }
+
+  .btn-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
   button {
     padding: 10px 18px;
     border: none;
     border-radius: 6px;
     background: #2563eb;
-    color: white;
+    color: #fff;
     font-size: 16px;
+    font-family: inherit;
     cursor: pointer;
   }
   button.secondary { background: #555; }
-  .preview-wrap {
-    background: #fff;
-    padding: 30px 40px;
-    margin-top: 16px;
-  }
+  button:active { transform: translateY(1px); }
+
+  .preview-wrap { background: #fff; padding: 30px 40px; }
   .preview-title {
     text-align: center;
-    font-family: "方正小标宋简体", "SimHei", sans-serif;
+    font-family: "方正小标宋简体", "FZXiaoBiaoSong-B05S", "STSong", "SimHei", sans-serif;
     font-size: 28px;
     margin-bottom: 8px;
   }
-  .preview-date {
-    text-align: center;
-    font-size: 16px;
-    margin-bottom: 16px;
-  }
+  .preview-date { text-align: center; font-size: 16px; margin-bottom: 16px; }
   .preview-sec {
     text-align: center;
-    font-family: "黑体", "SimHei", sans-serif;
+    font-family: "黑体", "SimHei", "Heiti SC", sans-serif;
     font-size: 20px;
     margin: 22px 0 10px;
   }
-  .preview-body {
-    font-size: 16px;
-    line-height: 1.6;
-    text-align: justify;
-    text-indent: 2em;
+  .preview-body { font-size: 16px; line-height: 1.6; text-align: justify; }
+  .preview-body p { margin: 0 0 0.2em; text-indent: 2em; }
+  .preview-body .empty-hint { text-indent: 0; color: #999; }
+
+  .tip { font-size: 13px; color: #666; margin-top: 10px; line-height: 1.8; }
+  .tip b { color: #c80000; font-weight: normal; }
+  .tip small { color: #999; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 32px;
+    transform: translateX(-50%) translateY(16px);
+    background: rgba(0,0,0,.82); color: #fff;
+    padding: 10px 18px; border-radius: 20px; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: .25s; z-index: 99;
   }
-  .tip {
-    font-size: 13px;
-    color: #666;
-    margin-top: 8px;
-  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- 打印 / 导出 PDF ---------- */
   @media print {
-    body { max-width: none; padding: 0; margin: 0; background: white; }
-    .panel, .btn-group, .tip { display: none; }
-    .preview-wrap { padding: 0; }
+    @page { size: A4; margin: 25mm 20mm; }
+
+    body { max-width: none; margin: 0; padding: 0; background: #fff; color: #000; }
+
+    /* 只隐藏编辑区；预览区必须保留，否则打印是白纸 */
+    .no-print { display: none !important; }
+
+    .preview-wrap {
+      display: block !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: #fff !important;
+    }
+
+    .preview-title { font-size: 22pt; line-height: 1.35; margin: 0 0 10pt; }
+    .preview-date  { font-size: 16pt; margin: 0 0 16pt; }
+    .preview-sec   { font-size: 16pt; margin: 18pt 0 6pt; page-break-after: avoid; }
+
+    .preview-body { font-size: 16pt; line-height: 1.55; }
+    .preview-body p {
+      margin: 0;
+      text-indent: 2em;
+      page-break-inside: avoid;
+    }
+    .preview-body .empty-hint { display: none; }
   }
 </style>
 </head>
 <body>
 
-<div class="panel">
+<div class="panel no-print">
   <h1>——<span class="red">时</span>政要闻速递——</h1>
   <div class="date-line" id="dateText"></div>
 
   <div class="btn-group">
-    <button id="btnPreview">预览排版</button>
-    <button id="btnPrintPdf" class="secondary">打印 / 另存 PDF</button>
+    <button id="btnPrintPdf">导出 PDF（打印）</button>
     <button id="btnCopy" class="secondary">复制全部文稿</button>
+    <button id="btnClear" class="secondary">清空</button>
   </div>
-  <div class="tip">说明：保存为 PDF 使用浏览器打印功能；Word 可复制文稿粘贴到 WPS 预设模板。</div>
+
+  <div class="tip" id="tipBox">
+    导出 PDF：点上方按钮 → 打印机选「<b>另存为 PDF</b>」→ 纸张 <b>A4</b>、边距「<b>默认</b>」、勾选「<b>背景图形</b>」→ 保存。<br>
+    直接按 ⌘P / Ctrl+P 效果相同，编辑区不会被打进 PDF。<br>
+    <small>字体优先仿宋_GB2312，本机没装则依次退到华文仿宋、宋体。</small>
+  </div>
 
   <textarea id="editor" placeholder="在此填写内容……">【长春市】
 ××月××日，市委主要负责同志主持召开市委常委会会议，传达学习中央和省委有关会议精神，研究部署本市贯彻落实工作。
@@ -135,38 +163,127 @@
   <div id="prevContent" class="preview-body"></div>
 </div>
 
-<script>
-  const now = new Date();
-  const dateStr = now.getFullYear() + "年" + (now.getMonth()+1) + "月" + now.getDate() + "日";
-  document.getElementById("dateText").innerText = "（" + dateStr + "）";
-  document.getElementById("prevDate").innerText = "（" + dateStr + "）";
+<div class="toast" id="toast"></div>
 
-  function render() {
-    let raw = document.getElementById("editor").value;
-    let html = "";
-    let lines = raw.split("\n");
-    for (let line of lines) {
-      let t = line.trim();
-      if (!t) continue;
-      if (t === "市州要闻" || t === "县区要闻") {
-        html += `<div class="preview-sec">${t}</div>`;
-      } else {
-        html += `<p>${line}</p>`;
-      }
-    }
-    document.getElementById("prevContent").innerHTML = html;
+<script>
+(function () {
+  "use strict";
+
+  var editor = document.getElementById("editor");
+  var prevContent = document.getElementById("prevContent");
+  var toastEl = document.getElementById("toast");
+  var STORAGE_KEY = "shizheng-draft-v1";
+
+  /* ---------- 日期 ---------- */
+  var now = new Date();
+  var dateStr = "（" + now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日）";
+  document.getElementById("dateText").textContent = dateStr;
+  document.getElementById("prevDate").textContent = dateStr;
+
+  /* ---------- 草稿自动保存 ---------- */
+  try {
+    var saved = localStorage.getItem(STORAGE_KEY);
+    if (saved !== null && saved.trim() !== "") editor.value = saved;
+  } catch (e) {}
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, editor.value); } catch (e) {}
   }
 
-  document.getElementById("btnPreview").onclick = render;
-  document.getElementById("btnPrintPdf").onclick = function () {
+  /* ---------- 渲染 ---------- */
+  function esc(s) {
+    return s.replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function render() {
+    var lines = editor.value.split(/\r?\n/);
+    var html = "";
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].trim();
+      if (!t) continue;
+      if (t === "市州要闻" || t === "县区要闻") {
+        html += '<div class="preview-sec">' + esc(t) + "</div>";
+      } else {
+        html += "<p>" + esc(t) + "</p>";
+      }
+    }
+    prevContent.innerHTML = html || '<p class="empty-hint">（暂无内容，请在上方填写）</p>';
+  }
+
+  var timer = null;
+  editor.addEventListener("input", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { render(); save(); }, 120);
+  });
+
+  /* ---------- 轻提示 ---------- */
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+  }
+
+  /* ---------- 导出 PDF ---------- */
+  function printPdf() {
     render();
-    window.print();
-  };
-  document.getElementById("btnCopy").onclick = function () {
-    navigator.clipboard.writeText(document.getElementById("editor").value);
-    alert("已复制文稿！");
-  };
+    var go = function () { window.print(); };
+    // 等字体与布局稳定，避免首屏空白
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(function () { setTimeout(go, 80); });
+    } else {
+      setTimeout(go, 80);
+    }
+  }
+
+  document.getElementById("btnPrintPdf").addEventListener("click", printPdf);
+
+  /* ---------- 复制 ---------- */
+  function copyAll() {
+    var text = editor.value;
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(ok ? "已复制文稿" : "复制失败，请手动选择文本");
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast("已复制文稿");
+      }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  document.getElementById("btnCopy").addEventListener("click", copyAll);
+
+  /* ---------- 清空 ---------- */
+  document.getElementById("btnClear").addEventListener("click", function () {
+    if (!confirm("确定清空全部内容？清空后无法恢复。")) return;
+    editor.value = "";
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    render();
+    toast("已清空");
+  });
+
+  /* ---------- 微信内置浏览器提示 ---------- */
+  if (/MicroMessenger/i.test(navigator.userAgent)) {
+    document.getElementById("tipBox").innerHTML =
+      "当前在微信内置浏览器中，<b>无法直接调起打印</b>。请点右上角「···」→「在浏览器打开」，再点导出 PDF。";
+  }
+
+  /* ---------- 首次渲染 ---------- */
   render();
+})();
 </script>
 
 </body>
