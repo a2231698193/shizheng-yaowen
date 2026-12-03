@@ -57,6 +57,7 @@
     font-size: 16px;
     font-family: inherit;
     cursor: pointer;
+    -webkit-tap-highlight-color: rgba(0,0,0,.12);
   }
   button.secondary { background: #555; }
   button:active { transform: translateY(1px); }
@@ -88,9 +89,37 @@
     transform: translateX(-50%) translateY(16px);
     background: rgba(0,0,0,.82); color: #fff;
     padding: 10px 18px; border-radius: 20px; font-size: 14px;
-    opacity: 0; pointer-events: none; transition: .25s; z-index: 99;
+    opacity: 0; pointer-events: none; transition: .25s; z-index: 300;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- 移动端导出面板 ---------- */
+  .modal-mask {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.78);
+    display: none; z-index: 200;
+    overflow: auto; -webkit-overflow-scrolling: touch;
+    padding: 16px;
+  }
+  .modal-mask.show { display: block; }
+  .modal-box {
+    max-width: 820px; margin: 0 auto; background: #fff;
+    border-radius: 10px; padding: 14px;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .modal-head .title { font-size: 15px; color: #333; }
+  .modal-head .acts { display: flex; gap: 8px; }
+  .modal-head button { padding: 8px 14px; font-size: 14px; }
+  .modal-body img {
+    width: 100%; display: block; margin: 0 auto 10px;
+    box-shadow: 0 1px 6px rgba(0,0,0,.18);
+    background: #fff;
+  }
+  .gen { padding: 60px 10px; text-align: center; font-size: 15px; color: #666; }
+  .modal-foot .hint { font-size: 13px; color: #888; line-height: 1.7; margin-top: 6px; }
 
   /* ---------- 打印 / 导出 PDF ---------- */
   @media print {
@@ -100,6 +129,7 @@
 
     /* 只隐藏编辑区；预览区必须保留，否则打印是白纸 */
     .no-print { display: none !important; }
+    .modal-mask { display: none !important; }
 
     .preview-wrap {
       display: block !important;
@@ -131,14 +161,14 @@
   <div class="date-line" id="dateText"></div>
 
   <div class="btn-group">
-    <button id="btnPrintPdf">导出 PDF（打印）</button>
+    <button id="btnPrintPdf">导出 PDF</button>
     <button id="btnCopy" class="secondary">复制全部文稿</button>
     <button id="btnClear" class="secondary">清空</button>
   </div>
 
   <div class="tip" id="tipBox">
-    导出 PDF：点上方按钮 → 打印机选「<b>另存为 PDF</b>」→ 纸张 <b>A4</b>、边距「<b>默认</b>」、勾选「<b>背景图形</b>」→ 保存。<br>
-    直接按 ⌘P / Ctrl+P 效果相同，编辑区不会被打进 PDF。<br>
+    <span id="tipDesktop">导出 PDF：点按钮 → 打印机选「<b>另存为 PDF</b>」→ 纸张 <b>A4</b>、边距「<b>默认</b>」、勾选「<b>背景图形</b>」→ 保存。直接按 ⌘P / Ctrl+P 也可以。<br></span>
+    <span id="tipMobile" style="display:none">手机端：点「导出 PDF」直接生成 A4 页面，可点「下载 PDF」保存，或在预览层里<b>长按图片</b>存到相册。<br></span>
     <small>字体优先仿宋_GB2312，本机没装则依次退到华文仿宋、宋体。</small>
   </div>
 
@@ -163,6 +193,20 @@
   <div id="prevContent" class="preview-body"></div>
 </div>
 
+<div class="modal-mask no-print" id="pdfMask">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="title" id="pdfTitle">导出 PDF</div>
+      <div class="acts">
+        <button id="btnDownloadPdf" style="display:none">下载 PDF</button>
+        <button id="btnClosePdf" class="secondary">关闭</button>
+      </div>
+    </div>
+    <div class="modal-body" id="pdfBody"></div>
+    <div class="modal-foot" id="pdfFoot"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -174,13 +218,12 @@
   var toastEl = document.getElementById("toast");
   var STORAGE_KEY = "shizheng-draft-v1";
 
-  /* ---------- 日期 ---------- */
+  /* ================= 通用 ================= */
   var now = new Date();
   var dateStr = "（" + now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日）";
   document.getElementById("dateText").textContent = dateStr;
   document.getElementById("prevDate").textContent = dateStr;
 
-  /* ---------- 草稿自动保存 ---------- */
   try {
     var saved = localStorage.getItem(STORAGE_KEY);
     if (saved !== null && saved.trim() !== "") editor.value = saved;
@@ -190,24 +233,28 @@
     try { localStorage.setItem(STORAGE_KEY, editor.value); } catch (e) {}
   }
 
-  /* ---------- 渲染 ---------- */
   function esc(s) {
     return s.replace(/[&<>"]/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
     });
   }
 
-  function render() {
-    var lines = editor.value.split(/\r?\n/);
-    var html = "";
+  function parseDoc(raw) {
+    var out = [], lines = raw.split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var t = lines[i].trim();
       if (!t) continue;
-      if (t === "市州要闻" || t === "县区要闻") {
-        html += '<div class="preview-sec">' + esc(t) + "</div>";
-      } else {
-        html += "<p>" + esc(t) + "</p>";
-      }
+      if (t === "市州要闻" || t === "县区要闻") out.push({ type: "sec", text: t });
+      else out.push({ type: "p", text: t });
+    }
+    return out;
+  }
+
+  function render() {
+    var blocks = parseDoc(editor.value), html = "";
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i].type === "sec") html += '<div class="preview-sec">' + esc(blocks[i].text) + "</div>";
+      else html += "<p>" + esc(blocks[i].text) + "</p>";
     }
     prevContent.innerHTML = html || '<p class="empty-hint">（暂无内容，请在上方填写）</p>';
   }
@@ -218,19 +265,17 @@
     timer = setTimeout(function () { render(); save(); }, 120);
   });
 
-  /* ---------- 轻提示 ---------- */
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     clearTimeout(toastEl._t);
-    toastEl._t = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+    toastEl._t = setTimeout(function () { toastEl.classList.remove("show"); }, 2000);
   }
 
-  /* ---------- 导出 PDF ---------- */
+  /* ================= 桌面：浏览器打印 ================= */
   function printPdf() {
     render();
     var go = function () { window.print(); };
-    // 等字体与布局稳定，避免首屏空白
     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
       document.fonts.ready.then(function () { setTimeout(go, 80); });
     } else {
@@ -238,9 +283,285 @@
     }
   }
 
-  document.getElementById("btnPrintPdf").addEventListener("click", printPdf);
+  /* ================= 移动：Canvas 排版 → PDF ================= */
+  var A4W = 595.28, A4H = 841.89;
+  var MT = 70.87, MR = 56.69, MB = 70.87, ML = 56.69;   /* 25mm / 20mm */
+  var SCALE = 2.5;
 
-  /* ---------- 复制 ---------- */
+  var F_TITLE = '"方正小标宋简体","FZXiaoBiaoSong-B05S","STSong","Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif';
+  var F_BODY  = '"仿宋_GB2312","FangSong","STFangsong","Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif';
+  var F_SEC   = '"SimHei","Heiti SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif';
+
+  var NO_START = "，。、；：？！）】》」』”’%、·";
+
+  var measureCtx = (function () {
+    var c = document.createElement("canvas");
+    return c.getContext("2d");
+  })();
+
+  function mw(text, size, family) {
+    measureCtx.font = size + "px " + family;
+    return measureCtx.measureText(text).width;
+  }
+
+  function layoutDoc(raw) {
+    var blocks = parseDoc(raw);
+    var cw = A4W - ML - MR;
+    var bottom = A4H - MB;
+    var pages = [], ops = [], y = 0;
+
+    function newPage() {
+      if (ops.length) pages.push(ops);
+      ops = [];
+      y = MT;
+    }
+    function base(size) { return y + size * 0.86; }
+
+    newPage();
+
+    /* 标题 */
+    var tsize = 22;
+    var tsegs = [
+      { t: "——", c: "#111" },
+      { t: "时", c: "#c80000" },
+      { t: "政要闻速递——", c: "#111" }
+    ];
+    var tw = 0, i;
+    for (i = 0; i < tsegs.length; i++) tw += mw(tsegs[i].t, tsize, F_TITLE);
+    var tx = ML + (cw - tw) / 2;
+    for (i = 0; i < tsegs.length; i++) {
+      ops.push({ text: tsegs[i].t, x: tx, y: base(tsize), size: tsize, family: F_TITLE, color: tsegs[i].c });
+      tx += mw(tsegs[i].t, tsize, F_TITLE);
+    }
+    y += tsize * 1.35 + 10;
+
+    /* 日期 */
+    var dsize = 16;
+    var dw = mw(dateStr, dsize, F_BODY);
+    ops.push({ text: dateStr, x: ML + (cw - dw) / 2, y: base(dsize), size: dsize, family: F_BODY, color: "#111" });
+    y += dsize * 1.4 + 16;
+
+    /* 正文 */
+    var bsize = 16, blh = bsize * 1.55, indent = bsize * 2;
+
+    function wrap(text, maxW, firstIndent) {
+      var lines = [], cur = "", w = 0, limit = maxW - firstIndent;
+      for (var k = 0; k < text.length; k++) {
+        var ch = text.charAt(k);
+        var cwid = mw(ch, bsize, F_BODY);
+        if (w + cwid > limit && cur) {
+          var keep = NO_START.indexOf(ch) >= 0;   /* 避头：标点不落行首 */
+          if (keep) cur += ch;
+          lines.push(cur);
+          cur = keep ? "" : ch;
+          w = keep ? 0 : cwid;
+          limit = maxW;
+        } else {
+          cur += ch; w += cwid;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    for (var b = 0; b < blocks.length; b++) {
+      var blk = blocks[b];
+      if (blk.type === "sec") {
+        y += 18;
+        if (y + bsize * 1.4 > bottom) newPage();
+        var sw = mw(blk.text, bsize, F_SEC);
+        ops.push({ text: blk.text, x: ML + (cw - sw) / 2, y: base(bsize), size: bsize, family: F_SEC, color: "#111" });
+        y += bsize * 1.4 + 6;
+      } else {
+        var lines = wrap(blk.text, cw, indent);
+        for (var j = 0; j < lines.length; j++) {
+          if (y + blh > bottom) newPage();
+          ops.push({
+            text: lines[j],
+            x: ML + (j === 0 ? indent : 0),
+            y: base(bsize),
+            size: bsize,
+            family: F_BODY,
+            color: "#111"
+          });
+          y += blh;
+        }
+      }
+    }
+    if (ops.length) pages.push(ops);
+    return pages;
+  }
+
+  function drawPage(ops) {
+    var cv = document.createElement("canvas");
+    cv.width = Math.round(A4W * SCALE);
+    cv.height = Math.round(A4H * SCALE);
+    var ctx = cv.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.scale(SCALE, SCALE);
+    ctx.textBaseline = "alphabetic";
+    for (var i = 0; i < ops.length; i++) {
+      var o = ops[i];
+      ctx.font = o.size + "px " + o.family;
+      ctx.fillStyle = o.color || "#111";
+      ctx.fillText(o.text, o.x, o.y);
+    }
+    return cv;
+  }
+
+  /* ---------- 极简 PDF（每页一张 JPEG） ---------- */
+  function bytesOf(s) {
+    var a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 0xff;
+    return a;
+  }
+  function cat() {
+    var arrs = arguments, total = 0, i, p = 0;
+    for (i = 0; i < arrs.length; i++) total += arrs[i].length;
+    var out = new Uint8Array(total);
+    for (i = 0; i < arrs.length; i++) { out.set(arrs[i], p); p += arrs[i].length; }
+    return out;
+  }
+  function b64ToBytes(b64) {
+    var bin = atob(b64), len = bin.length;
+    var out = new Uint8Array(len);
+    for (var i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function pad10(n) { return ("0000000000" + n).slice(-10); }
+
+  function buildPdf(imgs, W, H) {
+    var n = imgs.length, objs = [], kids = [], i;
+    for (i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+
+    objs.push(bytesOf("<</Type/Catalog/Pages 2 0 R>>"));
+    objs.push(bytesOf("<</Type/Pages/Count " + n + "/Kids[" + kids.join(" ") + "]>>"));
+
+    for (i = 0; i < n; i++) {
+      var pageId = 3 + i * 3, contId = pageId + 1, imgId = pageId + 2;
+      objs.push(bytesOf(
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + W + " " + H + "]" +
+        "/Resources<</XObject<</Im0 " + imgId + " 0 R>>/ProcSet[/PDF/ImageC]>>" +
+        "/Contents " + contId + " 0 R>>"
+      ));
+      var content = "q " + W + " 0 0 " + H + " 0 0 cm /Im0 Do Q";
+      objs.push(cat(
+        bytesOf("<</Length " + content.length + ">>\nstream\n"),
+        bytesOf(content),
+        bytesOf("\nendstream")
+      ));
+      objs.push(cat(
+        bytesOf(
+          "<</Type/XObject/Subtype/Image/Width " + imgs[i].w + "/Height " + imgs[i].h +
+          "/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length " + imgs[i].data.length + ">>\nstream\n"
+        ),
+        imgs[i].data,
+        bytesOf("\nendstream")
+      ));
+    }
+
+    var chunks = [], offsets = [], pos = 0;
+    var header = bytesOf("%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n");
+    chunks.push(header); pos += header.length;
+
+    for (i = 0; i < objs.length; i++) {
+      offsets.push(pos);
+      var ob = cat(bytesOf((i + 1) + " 0 obj\n"), objs[i], bytesOf("\nendobj\n"));
+      chunks.push(ob); pos += ob.length;
+    }
+
+    var xref = "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n";
+    for (i = 0; i < objs.length; i++) xref += pad10(offsets[i]) + " 00000 n \n";
+    var startxref = pos;
+    chunks.push(bytesOf(xref));
+    chunks.push(bytesOf(
+      "trailer\n<</Size " + (objs.length + 1) + "/Root 1 0 R>>\nstartxref\n" + startxref + "\n%%EOF\n"
+    ));
+
+    return cat.apply(null, chunks);
+  }
+
+  /* ---------- 移动端导出流程 ---------- */
+  var pdfUrl = null;
+
+  function exportMobile() {
+    var mask = document.getElementById("pdfMask");
+    var bodyEl = document.getElementById("pdfBody");
+    var footEl = document.getElementById("pdfFoot");
+    var dlBtn = document.getElementById("btnDownloadPdf");
+
+    document.getElementById("pdfTitle").textContent = "导出 PDF";
+    bodyEl.innerHTML = '<div class="gen">正在生成，请稍候…</div>';
+    footEl.innerHTML = "";
+    dlBtn.style.display = "none";
+    mask.classList.add("show");
+
+    setTimeout(function () {
+      try {
+        var pages = layoutDoc(editor.value);
+        var urls = [], imgs = [], i;
+
+        for (i = 0; i < pages.length; i++) {
+          var cv = drawPage(pages[i]);
+          urls.push(cv.toDataURL("image/jpeg", 0.85));
+          imgs.push({ w: cv.width, h: cv.height, data: null });
+          cv.width = 0; cv.height = 0;   /* 释放位图 */
+        }
+        for (i = 0; i < urls.length; i++) {
+          imgs[i].data = b64ToBytes(urls[i].split(",")[1]);
+        }
+
+        var bytes = buildPdf(imgs, A4W, A4H);
+        var blob = new Blob([bytes], { type: "application/pdf" });
+        if (pdfUrl) { try { URL.revokeObjectURL(pdfUrl); } catch (e) {} }
+        pdfUrl = URL.createObjectURL(blob);
+
+        var h = "";
+        for (i = 0; i < urls.length; i++) {
+          h += '<img src="' + urls[i] + '" alt="第' + (i + 1) + '页">';
+        }
+        bodyEl.innerHTML = h;
+        document.getElementById("pdfTitle").textContent = "导出 PDF · 共 " + urls.length + " 页";
+        footEl.innerHTML =
+          '<div class="hint">长按上方图片可直接保存到相册；点「下载 PDF」得到 A4 文件。<br>' +
+          '若「下载 PDF」无反应（微信内置浏览器常见），用长按存图即可。</div>';
+        dlBtn.style.display = "inline-block";
+      } catch (err) {
+        bodyEl.innerHTML = '<div class="gen">生成失败：' + (err && err.message ? err.message : err) + '</div>';
+      }
+    }, 50);
+  }
+
+  document.getElementById("btnDownloadPdf").addEventListener("click", function () {
+    if (!pdfUrl) { toast("PDF 还没生成好"); return; }
+    var a = document.createElement("a");
+    a.href = pdfUrl;
+    a.download = "时政要闻速递.pdf";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast("已开始下载，请到「下载」里查看");
+  });
+
+  document.getElementById("btnClosePdf").addEventListener("click", function () {
+    document.getElementById("pdfMask").classList.remove("show");
+  });
+
+  /* ================= 按钮绑定 ================= */
+  function isMobile() {
+    return /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
+  }
+
+  document.getElementById("btnPrintPdf").addEventListener("click", function () {
+    if (isMobile() || typeof window.print !== "function") {
+      exportMobile();
+    } else {
+      printPdf();
+    }
+  });
+
   function copyAll() {
     var text = editor.value;
     function fallback() {
@@ -250,23 +571,20 @@
       ta.style.top = "-9999px";
       document.body.appendChild(ta);
       ta.select();
+      ta.setSelectionRange(0, text.length);
       var ok = false;
       try { ok = document.execCommand("copy"); } catch (e) {}
       document.body.removeChild(ta);
       toast(ok ? "已复制文稿" : "复制失败，请手动选择文本");
     }
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(function () {
-        toast("已复制文稿");
-      }, fallback);
+      navigator.clipboard.writeText(text).then(function () { toast("已复制文稿"); }, fallback);
     } else {
       fallback();
     }
   }
-
   document.getElementById("btnCopy").addEventListener("click", copyAll);
 
-  /* ---------- 清空 ---------- */
   document.getElementById("btnClear").addEventListener("click", function () {
     if (!confirm("确定清空全部内容？清空后无法恢复。")) return;
     editor.value = "";
@@ -275,14 +593,17 @@
     toast("已清空");
   });
 
-  /* ---------- 微信内置浏览器提示 ---------- */
-  if (/MicroMessenger/i.test(navigator.userAgent)) {
-    document.getElementById("tipBox").innerHTML =
-      "当前在微信内置浏览器中，<b>无法直接调起打印</b>。请点右上角「···」→「在浏览器打开」，再点导出 PDF。";
-  }
-
-  /* ---------- 首次渲染 ---------- */
+  /* ================= 首次渲染 ================= */
   render();
+
+  if (isMobile()) {
+    document.getElementById("tipDesktop").style.display = "none";
+    document.getElementById("tipMobile").style.display = "inline";
+    if (/MicroMessenger/i.test(navigator.userAgent)) {
+      document.getElementById("tipMobile").innerHTML +=
+        '<span style="color:#c80000">当前在微信内，建议先点右上角「···」→「在浏览器打开」再下载 PDF。</span><br>';
+    }
+  }
 })();
 </script>
 
