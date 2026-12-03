@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>时政要闻速递</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "仿宋_GB2312", "SimSun", serif;
+    max-width: 860px;
+    margin: 20px auto;
+    padding: 16px;
+    background: #f7f7f7;
+  }
+  .panel {
+    background: #fff;
+    padding: 24px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    margin-bottom: 16px;
+  }
+  h1 {
+    text-align: center;
+    font-family: "方正小标宋简体", "SimHei", sans-serif;
+    font-size: 28px;
+  }
+  .red { color: #c80000; }
+  .date-line {
+    text-align: center;
+    font-size: 16px;
+    margin: 6px 0 20px;
+  }
+  .section-title {
+    text-align: center;
+    font-family: "黑体", "SimHei", sans-serif;
+    font-size: 20px;
+    margin: 24px 0 12px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 320px;
+    padding: 12px;
+    font-size: 16px;
+    font-family: "仿宋_GB2312", serif;
+    line-height: 1.6;
+  }
+  .btn-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  button.secondary { background: #555; }
+  .preview-wrap {
+    background: #fff;
+    padding: 30px 40px;
+    margin-top: 16px;
+  }
+  .preview-title {
+    text-align: center;
+    font-family: "方正小标宋简体", "SimHei", sans-serif;
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+  .preview-date {
+    text-align: center;
+    font-size: 16px;
+    margin-bottom: 16px;
+  }
+  .preview-sec {
+    text-align: center;
+    font-family: "黑体", "SimHei", sans-serif;
+    font-size: 20px;
+    margin: 22px 0 10px;
+  }
+  .preview-body {
+    font-size: 16px;
+    line-height: 1.6;
+    text-align: justify;
+    text-indent: 2em;
+  }
+  .tip {
+    font-size: 13px;
+    color: #666;
+    margin-top: 8px;
+  }
+  @media print {
+    body { max-width: none; padding: 0; margin: 0; background: white; }
+    .panel, .btn-group, .tip { display: none; }
+    .preview-wrap { padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <h1>——<span class="red">时</span>政要闻速递——</h1>
+  <div class="date-line" id="dateText"></div>
+
+  <div class="btn-group">
+    <button id="btnPreview">预览排版</button>
+    <button id="btnPrintPdf" class="secondary">打印 / 另存 PDF</button>
+    <button id="btnCopy" class="secondary">复制全部文稿</button>
+  </div>
+  <div class="tip">说明：保存为 PDF 使用浏览器打印功能；Word 可复制文稿粘贴到 WPS 预设模板。</div>
+
+  <textarea id="editor" placeholder="在此填写内容……">【长春市】
+××月××日，市委主要负责同志主持召开市委常委会会议，传达学习中央和省委有关会议精神，研究部署本市贯彻落实工作。
+
+【吉林市】
+××月××日，市委主要负责同志主持召开市委理论学习中心组集体学习会，围绕推动高质量发展开展学习研讨。
+
+县区要闻
+
+【铁东区】
+××月××日，铁东区组织开展惠企政策进基层宣传活动，上门解读民营经济扶持政策。
+
+【梨树县】
+××月××日，梨树县召开重点产业链企业座谈会，收集企业发展诉求，协调纾困解难。</textarea>
+</div>
+
+<div class="panel preview-wrap" id="previewBox">
+  <div class="preview-title">——<span class="red">时</span>政要闻速递——</div>
+  <div class="preview-date" id="prevDate"></div>
+  <div id="prevContent" class="preview-body"></div>
+</div>
+
+<script>
+  const now = new Date();
+  const dateStr = now.getFullYear() + "年" + (now.getMonth()+1) + "月" + now.getDate() + "日";
+  document.getElementById("dateText").innerText = "（" + dateStr + "）";
+  document.getElementById("prevDate").innerText = "（" + dateStr + "）";
+
+  function render() {
+    let raw = document.getElementById("editor").value;
+    let html = "";
+    let lines = raw.split("\n");
+    for (let line of lines) {
+      let t = line.trim();
+      if (!t) continue;
+      if (t === "市州要闻" || t === "县区要闻") {
+        html += `<div class="preview-sec">${t}</div>`;
+      } else {
+        html += `<p>${line}</p>`;
+      }
+    }
+    document.getElementById("prevContent").innerHTML = html;
+  }
+
+  document.getElementById("btnPreview").onclick = render;
+  document.getElementById("btnPrintPdf").onclick = function () {
+    render();
+    window.print();
+  };
+  document.getElementById("btnCopy").onclick = function () {
+    navigator.clipboard.writeText(document.getElementById("editor").value);
+    alert("已复制文稿！");
+  };
+  render();
+</script>
+
+</body>
+</html>
